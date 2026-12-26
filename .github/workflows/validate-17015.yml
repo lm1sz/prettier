@@ -1,0 +1,37 @@
+name: Validate Prettier 17015
+on:
+  push:
+    branches: [validate/prettier-17015]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 8103c67d689e223b96b3677a1d82809a6780e2fa
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install and verify
+        run: |
+          test "$(git rev-parse HEAD)" = "8103c67d689e223b96b3677a1d82809a6780e2fa"
+          test "$(git rev-parse HEAD^{tree})" = "d67d80a915bbc37978b5ac65f61bec325c87ec1f"
+          corepack enable
+          yarn install --immutable
+      - name: Regression tests and lint
+        run: |
+          yarn test --runInBand tests/format/js/comments/format.test.js -t 17015 --ci
+          yarn eslint src/language-js/print/binaryish.js src/language-js/comments/handle-comments.js
+          yarn prettier --check src/language-js/print/binaryish.js src/language-js/comments/handle-comments.js
+          yarn lint:typecheck
+          yarn lint:format-test
+      - name: Complete test suite
+        run: |
+          yarn test --ci --maxWorkers=3 > /tmp/tests.log 2>&1 || (tail -80 /tmp/tests.log; exit 1)
+          tail -10 /tmp/tests.log
+          git diff --exit-code
+          git rev-parse HEAD
